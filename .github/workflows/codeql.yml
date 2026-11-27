@@ -38,7 +38,7 @@ jobs:
 
       - name: Build Swift code
         if: matrix.language == 'swift'
-        run: bash scripts/build.sh --arch host
+        run: bash scripts/build.sh --compile-slice arm64 "$RUNNER_TEMP/MicStay"
 
       - name: Perform CodeQL analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
