@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package-draft-release:
+    name: Build & Draft Release
+    runs-on: macos-26
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Run unit tests
+        run: bash scripts/run-tests.sh
+
+      - name: Build and verify release archives
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG_NAME#v}"
+          bash scripts/release.sh --version "$VERSION"
+
+      - name: Create or update draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          VERSION="${TAG_NAME#v}"
+          assets=(
+            "dist/MicStay-${VERSION}-universal.zip"
+            "dist/MicStay-${VERSION}-arm64.zip"
+            "dist/MicStay-${VERSION}-x86_64.zip"
+            "dist/SHA256SUMS.txt"
+          )
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            IS_DRAFT="$(gh release view "$TAG_NAME" --json isDraft -q '.isDraft')"
+            if [[ "$IS_DRAFT" != "true" ]]; then
+              echo "Refusing to overwrite an already published release for tag $TAG_NAME" >&2
+              exit 1
+            fi
+            gh release upload "$TAG_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$TAG_NAME" "${assets[@]}" \
+              --draft \
+              --verify-tag \
+              --title "MicStay ${TAG_NAME}" \
+              --notes "Draft release generated from tag ${TAG_NAME}. Review and add verified bilingual release notes before publishing."
+          fi

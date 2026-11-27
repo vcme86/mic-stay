@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch_mode: universal
+          - runner: macos-26-intel
+            arch_mode: host
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Check toolchain
+        run: |
+          swift --version
+          xcodebuild -version || true
+
+      - name: Run unit tests
+        run: bash scripts/run-tests.sh
+
+      - name: Build bundle (${{ matrix.arch_mode }})
+        run: bash scripts/build.sh --arch ${{ matrix.arch_mode }}
