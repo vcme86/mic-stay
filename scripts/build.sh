@@ -5,6 +5,7 @@ set -euo pipefail
 # Pass --arch host to build only for the current machine architecture.
 # Also supports --compile-slice <x86_64|arm64> <out_bin> and --package-binary <bin> <out_app>
 # so scripts/release.sh shares the exact same build pipeline without duplicating flags.
+# Pass --disable-bridging-pch to compile against the original bridging header.
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD_DIR="$ROOT_DIR/build"
@@ -17,6 +18,7 @@ SLICE_ARCH=""
 SLICE_OUT=""
 PACKAGE_BIN=""
 PACKAGE_OUT=""
+DISABLE_BRIDGING_PCH=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -36,6 +38,10 @@ while [[ $# -gt 0 ]]; do
       PACKAGE_BIN="$2"
       PACKAGE_OUT="$3"
       shift 3
+      ;;
+    --disable-bridging-pch)
+      DISABLE_BRIDGING_PCH=true
+      shift
       ;;
     *)
       echo "Unknown argument: $1" >&2
@@ -77,6 +83,9 @@ COMMON_FLAGS=(
   -framework CoreAudio
   -framework ServiceManagement
 )
+if [[ "$DISABLE_BRIDGING_PCH" == true ]]; then
+  COMMON_FLAGS+=(-disable-bridging-pch)
+fi
 
 compile_slice() {
   local arch="$1"
